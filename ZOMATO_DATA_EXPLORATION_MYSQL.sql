@@ -1,0 +1,184 @@
+USE project;
+
+-- MySQL Workbench blocks UPDATE without a key column unless this is off
+SET SQL_SAFE_UPDATES = 0;
+
+SELECT 
+COLUMN_NAME, 
+DATA_TYPE 
+FROM INFORMATION_SCHEMA.COLUMNS
+where TABLE_SCHEMA = 'project' AND TABLE_NAME = 'ZomatoData1';																				-- Check Datatype of table
+
+
+SELECT DISTINCT TABLE_SCHEMA,TABLE_NAME FROM INFORMATION_SCHEMA.COLUMNS;										-- CHECK TABLES IN ALL THE DATABSE
+SELECT * FROM INFORMATION_SCHEMA.COLUMNS;
+
+SELECT * FROM ZomatoData1;
+
+
+
+-- CHECKING FOR DUPLICATE
+SELECT RestaurantID,COUNT(RestaurantID) FROM 
+ZomatoData1
+GROUP BY RestaurantID
+ORDER BY 2 DESC;
+
+SELECT * FROM ZOMATO_COUNTRY;
+
+
+
+-- REMOVING UNWANTED ROWS
+-- Needed only if the CSV import splits names that contain commas. Check your import first.
+-- DELETE FROM ZomatoData1 
+-- WHERE CountryCode IN (' Bar',' Grill',' Bakers & More"',' Chowringhee Lane"',' Grill & Bar"',' Chinese')
+
+-- DELETE FROM ZomatoData1 
+-- WHERE RestaurantID = '18306543'
+
+SELECT * FROM ZomatoData1;
+
+
+
+-- COUNTRY CODE COLUMN
+SELECT A.CountryCode,B.COUNTRY
+FROM ZomatoData1 A JOIN ZOMATO_COUNTRY B
+ON A.CountryCode = B.COUNTRYCODE;
+
+ALTER TABLE ZomatoData1 ADD COUNTRY_NAME VARCHAR(50);
+
+-- MERGING AND ADDING COUNTRY DETAILS FROM DIFFERENT TABLE THROUGH UPDATE WITH JOIN STATEMENT
+UPDATE ZomatoData1 A JOIN ZOMATO_COUNTRY B
+ON A.CountryCode = B.COUNTRYCODE
+SET A.COUNTRY_NAME = B.COUNTRY;
+
+SELECT *
+FROM ZomatoData1;
+
+
+
+-- CITY COLUMN
+SELECT DISTINCT City FROM ZomatoData1 
+WHERE CITY LIKE '%?%';																  -- IDENTIFYING IF THERE ARE ANY MISS-SPELLED WORD
+
+-- CORRECTING EACH MISS-SPELLED CITY NAME
+UPDATE ZomatoData1 SET City = CASE City
+    WHEN 'S?o Paulo' THEN 'Sao Paulo'
+    WHEN 'Bras?lia'  THEN 'Brasilia'
+    WHEN '?stanbul'  THEN 'Istanbul'
+    ELSE City
+END
+WHERE City LIKE '%?%';
+
+SELECT COUNTRY_NAME, CITY, COUNT(City) TOTAL_REST							      -- COUNTING TOTAL REST. IN EACH CITY OF PARTICULAR COUNTRY
+FROM ZomatoData1
+GROUP BY COUNTRY_NAME,CITY 
+ORDER BY 1,2,3 DESC;
+
+
+
+-- LOCALITY COLUMN
+SELECT CITY,Locality, COUNT(Locality) COUNT_LOCALITY,														-- ROLLING COUNT
+SUM(COUNT(Locality)) OVER(PARTITION BY City ORDER BY CITY,Locality) ROLL_COUNT
+FROM ZomatoData1
+WHERE COUNTRY_NAME = 'INDIA'
+GROUP BY Locality,CITY
+ORDER BY 1,2,3 DESC;
+
+
+
+-- DROP COLUMN,Locality,LocalityVerboseAddress
+ALTER TABLE ZomatoData1 DROP COLUMN Address;
+ALTER TABLE ZomatoData1 DROP COLUMN LocalityVerbose; 
+
+
+
+-- CUISINES COLUMN 
+SELECT Cuisines, COUNT(Cuisines) FROM ZomatoData1
+WHERE Cuisines IS NULL OR Cuisines = ' '
+GROUP BY Cuisines
+ORDER BY 2 DESC;
+
+SELECT Cuisines,COUNT(Cuisines)
+FROM ZomatoData1
+GROUP BY Cuisines
+ORDER BY 2 DESC;
+
+
+-- CURRENCY COULMN
+SELECT Currency, COUNT(Currency) FROM ZomatoData1
+GROUP BY Currency
+ORDER BY 2 DESC;
+
+
+
+-- YES/NO COLUMNS
+SELECT DISTINCT(Has_Table_booking) FROM ZomatoData1;
+SELECT DISTINCT(Has_Online_delivery) FROM ZomatoData1;
+SELECT DISTINCT(Is_delivering_now) FROM ZomatoData1;
+SELECT DISTINCT(Switch_to_order_menu) FROM ZomatoData1;
+
+
+
+-- DROP COULLMN Switch_to_order_menu
+ALTER TABLE ZomatoData1 DROP COLUMN Switch_to_order_menu;
+
+
+
+-- PRICE RANGE COLUMN
+SELECT DISTINCT(Price_range) FROM ZomatoData1;
+
+
+
+-- VOTES COLUMN (CHECKING MIN,MAX,AVG OF VOTE COLUMN)
+ALTER TABLE ZomatoData1 MODIFY COLUMN Votes INT;
+
+SELECT MIN(CAST(Votes AS SIGNED)) MIN_VT,AVG(CAST(Votes AS SIGNED)) AVG_VT,MAX(CAST(Votes AS SIGNED)) MAX_VT
+FROM ZomatoData1;
+
+
+
+-- COST COLUMN
+ALTER TABLE ZomatoData1 MODIFY COLUMN Average_Cost_for_two DOUBLE;
+
+SELECT Currency,MIN(CAST(Average_Cost_for_two AS SIGNED)) MIN_CST,
+AVG(CAST(Average_Cost_for_two AS SIGNED)) AVG_CST,
+MAX(CAST(Average_Cost_for_two AS SIGNED)) MAX_CST
+FROM ZomatoData1
+-- WHERE Currency LIKE '%U%'
+GROUP BY Currency;
+
+
+
+-- RATING COLUMN
+SELECT MIN(Rating),
+ROUND(AVG(CAST(Rating AS DECIMAL(3,1))),1), 
+MAX(Rating)  
+FROM ZomatoData1;
+
+SELECT CAST(Rating AS DECIMAL(3,1)) NUM FROM ZomatoData1 WHERE CAST(Rating AS DECIMAL(3,1)) >= 4;
+
+ALTER TABLE ZomatoData1 MODIFY COLUMN Rating DECIMAL(3,1);
+
+SELECT RATING FROM ZomatoData1 WHERE Rating >= 4;
+
+SELECT RATING,CASE
+WHEN Rating >= 1 AND Rating < 2.5 THEN 'POOR'
+WHEN Rating >= 2.5 AND Rating < 3.5 THEN 'GOOD'
+WHEN Rating >= 3.5 AND Rating < 4.5 THEN 'GREAT'
+WHEN Rating >= 4.5 THEN 'EXCELLENT'
+END RATE_CATEGORY
+FROM ZomatoData1;
+
+ALTER TABLE ZomatoData1 ADD RATE_CATEGORY VARCHAR(20);
+
+SELECT * FROM ZomatoData1;
+
+
+
+-- UPDATING NEW ADDED COLUMN WITH REFFERENCE OF AN EXISTING COLUMN
+UPDATE ZomatoData1 SET RATE_CATEGORY = (CASE								     	-- UPDATE WITH CASE-WHEN STATEMENT
+WHEN Rating >= 1 AND Rating < 2.5 THEN 'POOR'
+WHEN Rating >= 2.5 AND Rating < 3.5 THEN 'GOOD'
+WHEN Rating >= 3.5 AND Rating < 4.5 THEN 'GREAT'
+WHEN Rating >= 4.5 THEN 'EXCELLENT'
+END);
