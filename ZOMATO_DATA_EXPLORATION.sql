@@ -26,11 +26,12 @@ SELECT * FROM ZOMATO_COUNTRY;
 
 
 --REMOVING UNWANTED ROWS
-DELETE FROM [dbo].[ZomatoData1] 
-WHERE [CountryCode] IN (' Bar',' Grill',' Bakers & More"',' Chowringhee Lane"',' Grill & Bar"',' Chinese')
+-- Needed only if the CSV import splits names that contain commas. Check your import first.
+-- DELETE FROM [dbo].[ZomatoData1] 
+-- WHERE [CountryCode] IN (' Bar',' Grill',' Bakers & More"',' Chowringhee Lane"',' Grill & Bar"',' Chinese')
 
-DELETE FROM [dbo].[ZomatoData1] 
-WHERE [RestaurantID] = '18306543'
+-- DELETE FROM [dbo].[ZomatoData1] 
+-- WHERE [RestaurantID] = '18306543'
 
 SELECT * FROM [dbo].[ZomatoData1]
 
@@ -42,6 +43,7 @@ FROM [dbo].[ZomatoData1] A JOIN [dbo].[ZOMATO_COUNTRY] B
 ON A.[CountryCode] = B.COUNTRYCODE
 
 ALTER TABLE [dbo].[ZomatoData1] ADD COUNTRY_NAME VARCHAR(50)
+GO
 
 UPDATE [dbo].[ZomatoData1] SET COUNTRY_NAME = B.COUNTRY								 -- MERGING AND ADDING COUNTRY DETAILS FROM DIFFERENT TABLE THROUGH UPDATE WITH JOIN STATEMENT
 FROM [dbo].[ZomatoData1] A JOIN [dbo].[ZOMATO_COUNTRY] B
@@ -56,11 +58,14 @@ FROM [dbo].[ZomatoData1]
 SELECT DISTINCT [City] FROM [dbo].[ZomatoData1] 
 WHERE CITY LIKE '%?%'																  --IDENTIFYING IF THERE ARE ANY MISS-SPELLED WORD
 
-SELECT REPLACE(CITY,'?','i') 
-FROM [ZomatoData1] WHERE CITY LIKE '%?%'											  --REPLACING MISS-SPELLED WORD
-
-UPDATE [dbo].[ZomatoData1] SET [City]  = REPLACE(CITY,'?','i') 
-					 FROM [ZomatoData1] WHERE CITY LIKE '%?%'	 			 -- UPDATING WITH REPLACE STRING FUNCTION
+--CORRECTING EACH MISS-SPELLED CITY NAME
+UPDATE [dbo].[ZomatoData1] SET [City] = CASE [City]
+    WHEN 'S?o Paulo' THEN 'Sao Paulo'
+    WHEN 'Bras?lia'  THEN 'Brasilia'
+    WHEN '?stanbul'  THEN 'Istanbul'
+    ELSE [City]
+END
+WHERE [City] LIKE '%?%'
 
 SELECT [COUNTRY_NAME], CITY, COUNT([City]) TOTAL_REST							      -- COUNTING TOTAL REST. IN EACH CITY OF PARTICULAR COUNTRY
 FROM [dbo].[ZomatoData1]
@@ -144,13 +149,13 @@ GROUP BY [Currency]
 
 --RATING COLUMN
 SELECT MIN([Rating]),
-ROUND(AVG(CAST([Rating] AS DECIMAL)),1), 
+ROUND(AVG(CAST([Rating] AS DECIMAL(3,1))),1), 
 MAX([Rating])  
 FROM [dbo].[ZomatoData1]
 
-SELECT CAST([Rating] AS decimal) NUM FROM [dbo].[ZomatoData1] WHERE CAST([Rating] AS decimal) >= 4
+SELECT CAST([Rating] AS DECIMAL(3,1)) NUM FROM [dbo].[ZomatoData1] WHERE CAST([Rating] AS DECIMAL(3,1)) >= 4
 
-ALTER TABLE [dbo].[ZomatoData1] ALTER COLUMN [Rating] DECIMAL
+ALTER TABLE [dbo].[ZomatoData1] ALTER COLUMN [Rating] DECIMAL(3,1)
 
 SELECT RATING FROM [dbo].[ZomatoData1] WHERE [Rating] >= 4
 
@@ -163,6 +168,7 @@ END RATE_CATEGORY
 FROM [dbo].[ZomatoData1]
 
 ALTER TABLE [dbo].[ZomatoData1] ADD RATE_CATEGORY VARCHAR(20)
+GO
 
 SELECT * FROM [dbo].[ZomatoData1]
 
